@@ -1,3 +1,4 @@
+
 <?php
 
 return [
@@ -5,6 +6,7 @@ return [
         ['label' => 'Dashboard',       'route' => 'dashboard'],
         ['label' => 'Input & Riwayat', 'route' => 'inputter.emissions.index', 'active' => 'inputter.emissions.*'],
     ],
+
     'esg_officer' => [
         ['label' => 'Dashboard',         'route' => 'dashboard'],
         ['label' => 'Lahan',             'route' => 'esg.lands.index',            'active' => 'esg.lands.*'],
@@ -12,7 +14,9 @@ return [
         ['label' => 'Target Emisi',      'route' => 'esg.targets.index'],
         ['label' => 'Perhitungan Emisi', 'route' => 'esg.calculations.index'],
     ],
+
     'auditor' => [
-        ['label' => 'Dashboard', 'route' => 'dashboard'],
+        ['label' => 'Dashboard',   'route' => 'dashboard'],
+        ['label' => 'Audit Trail', 'route' => 'auditor.activity-logs.index', 'active' => 'auditor.activity-logs.*'],
     ],
 ];
