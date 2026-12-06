@@ -200,7 +200,9 @@ class EmissionController extends Controller
                 ->store('bukti', 'public');
         }
 
-        Emission::create($attributes);
+        $emission = Emission::create($attributes);
+
+        app(\App\Services\ThresholdChecker::class)->check($emission);
 
         return redirect()
             ->route('inputter.emissions.index')
