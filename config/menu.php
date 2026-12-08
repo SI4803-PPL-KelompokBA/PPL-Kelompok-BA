@@ -5,6 +5,7 @@ return [
         ['label' => 'Dashboard',       'route' => 'dashboard'],
         ['label' => 'Input & Riwayat', 'route' => 'inputter.emissions.index', 'active' => 'inputter.emissions.*'],
     ],
+
     'esg_officer' => [
         ['label' => 'Dashboard',         'route' => 'dashboard'],
         ['label' => 'Lahan',             'route' => 'esg.lands.index',            'active' => 'esg.lands.*'],
@@ -18,11 +19,12 @@ return [
         ['label' => 'CBAM Compliance',   'route' => 'esg.compliance.index'],
         ['label' => 'Notifikasi',        'route' => 'esg.notifications.index'],
     ],
+
     'auditor' => [
-        ['label' => 'Dashboard',         'route' => 'dashboard'],
-        ['label' => 'Laporan',           'route' => 'auditor.reports.index', 'active' => 'auditor.reports.*'],
-        ['label' => 'Tren Efisiensi',    'route' => 'auditor.trends.index'],
-        ['label' => 'Penelusuran Data',  'route' => 'auditor.trace.index',   'active' => 'auditor.trace.*'],
-        ['label' => 'Audit Trail',       'route' => 'auditor.audit-logs.index'],
+        ['label' => 'Dashboard',        'route' => 'dashboard'],
+        ['label' => 'Laporan',          'route' => 'auditor.reports.index', 'active' => 'auditor.reports.*'],
+        ['label' => 'Tren Efisiensi',   'route' => 'auditor.trends.index'],
+        ['label' => 'Penelusuran Data', 'route' => 'auditor.trace.index',   'active' => 'auditor.trace.*'],
+        ['label' => 'Audit Trail',      'route' => 'auditor.activity-logs.index', 'active' => 'auditor.activity-logs.*'],
     ],
 ];
