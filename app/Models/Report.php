@@ -14,4 +14,5 @@ class Report extends Model
     protected $casts = ['tanggal_audit' => 'date'];
 
     public function land() { return $this->belongsTo(Land::class); }
+    public function period() { return $this->belongsTo(Period::class); }
 }
