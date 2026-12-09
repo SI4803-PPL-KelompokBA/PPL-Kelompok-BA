@@ -2,8 +2,15 @@
 
 return [
     'data_inputter' => [
-        ['label' => 'Dashboard',       'route' => 'dashboard'],
-        ['label' => 'Input & Riwayat', 'route' => 'inputter.emissions.index', 'active' => 'inputter.emissions.*'],
+        [
+            'label' => 'Dashboard',
+            'route' => 'dashboard',
+        ],
+        [
+            'label' => 'Input & Riwayat',
+            'route' => 'inputter.emissions.index',
+            'active' => 'inputter.emissions.*',
+        ],
     ],
 
     'esg_officer' => [
