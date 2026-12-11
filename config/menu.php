@@ -11,6 +11,7 @@ return [
         ['label' => 'Faktor Emisi',      'route' => 'esg.emission-factors.index', 'active' => 'esg.emission-factors.*'],
         ['label' => 'Target Emisi',      'route' => 'esg.targets.index'],
         ['label' => 'Perhitungan Emisi', 'route' => 'esg.calculations.index'],
+        ['label' => 'CBAM Compliance',   'route' => 'esg.compliance.index',       'active' => 'esg.compliance.*'],
     ],
     'auditor' => [
         ['label' => 'Dashboard', 'route' => 'dashboard'],
