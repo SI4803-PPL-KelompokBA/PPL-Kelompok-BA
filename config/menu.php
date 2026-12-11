@@ -23,7 +23,7 @@ return [
         ['label' => 'Laporan',           'route' => 'esg.reports.index',          'active' => 'esg.reports.*'],
         ['label' => 'Ambang Batas',      'route' => 'esg.thresholds.index'],
         ['label' => 'Laporan CBAM',      'route' => 'esg.cbam.index'],
-        ['label' => 'CBAM Compliance',   'route' => 'esg.compliance.index'],
+        ['label' => 'CBAM Compliance',   'route' => 'esg.compliance.index',       'active' => 'esg.compliance.*'],
         ['label' => 'Notifikasi',        'route' => 'esg.notifications.index'],
     ],
 
