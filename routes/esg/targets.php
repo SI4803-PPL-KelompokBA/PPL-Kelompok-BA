@@ -1,7 +1,7 @@
 <?php
 
+use App\Http\Controllers\Esg\TargetController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\TargetController;
 
 Route::get('/targets', [TargetController::class, 'index'])
     ->name('targets.index');
