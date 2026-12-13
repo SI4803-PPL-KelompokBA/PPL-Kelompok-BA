@@ -15,4 +15,16 @@ class Report extends Model
 
     public function land() { return $this->belongsTo(Land::class); }
     public function period() { return $this->belongsTo(Period::class); }
+
+    public static function isLocked(int $landId, $tanggal): bool
+    {
+        return self::query()
+            ->where('land_id', $landId)
+            ->whereIn('status_audit', ['menunggu_audit', 'disetujui'])
+            ->whereHas('period', function ($query) use ($tanggal) {
+                $query->whereDate('tanggal_mulai', '<=', $tanggal)
+                    ->whereDate('tanggal_selesai', '>=', $tanggal);
+            })
+            ->exists();
+    }
 }
