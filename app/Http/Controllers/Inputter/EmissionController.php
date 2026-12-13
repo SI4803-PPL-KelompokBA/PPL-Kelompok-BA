@@ -10,6 +10,8 @@ use App\Models\LandCarbonData;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Carbon\Carbon;
 
 class EmissionController extends Controller
 {
@@ -30,6 +32,8 @@ class EmissionController extends Controller
      */
     private function validationRules(array $cfg): array
     {
+        $bulanan = ($cfg['tanggal_mode'] ?? 'tanggal') === 'bulan';
+
         $rules = [
             'land_id' => [
                 'required',
@@ -55,7 +59,14 @@ class EmissionController extends Controller
             'detail' => ['nullable', 'array'],
         ];
 
-        if (!isset($cfg['jumlah_dari'])) {
+        // Mode periode bulanan: ganti tanggal dengan dropdown bulan + tahun
+        if ($bulanan) {
+            unset($rules['tanggal_aktivitas']);
+            $rules['bulan'] = ['required', 'integer', 'between:1,12'];
+            $rules['tahun'] = ['required', 'integer', 'between:2000,' . now()->year];
+        }
+
+        if (! isset($cfg['jumlah_dari'])) {
             $rules['jumlah_penggunaan'] = [
                 'required',
                 'numeric',
@@ -77,6 +88,32 @@ class EmissionController extends Controller
         }
 
         return $rules;
+    }
+
+    /**
+     * Menentukan nilai tanggal_aktivitas.
+     * Mode 'bulan': dari bulan + tahun, disimpan sebagai tanggal 1 bulan tersebut
+     * supaya semua fitur lain (periode, target, laporan) tetap memakai kolom tanggal.
+     */
+    private function resolveTanggal(array $data, array $cfg): string
+    {
+        if (($cfg['tanggal_mode'] ?? 'tanggal') !== 'bulan') {
+            return $data['tanggal_aktivitas'];
+        }
+
+        $tanggal = Carbon::create(
+            (int) $data['tahun'],
+            (int) $data['bulan'],
+            1
+        )->startOfDay();
+
+        if ($tanggal->greaterThan(now()->startOfMonth())) {
+            throw ValidationException::withMessages([
+                'bulan' => 'Periode tidak boleh di masa depan.',
+            ]);
+        }
+
+        return $tanggal->toDateString();
     }
 
     /**
@@ -115,7 +152,7 @@ class EmissionController extends Controller
                 $detail,
                 fn ($value) => $value !== null && $value !== ''
             ),
-            'tanggal_aktivitas' => $data['tanggal_aktivitas'],
+            'tanggal_aktivitas' => $this->resolveTanggal($data, $cfg),
         ];
     }
 

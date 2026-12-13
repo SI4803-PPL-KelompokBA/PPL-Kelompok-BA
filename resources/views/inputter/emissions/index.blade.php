@@ -126,8 +126,12 @@
                         @forelse ($emissions as $emission)
                             <tr class="hover:bg-gray-50 align-top">
                                 <td class="p-4 whitespace-nowrap">
+                                @if (($kategoris[$emission->kategori_aktivitas]['tanggal_mode'] ?? 'tanggal') === 'bulan')
+                                    {{ $emission->tanggal_aktivitas->locale('id')->translatedFormat('F Y') }}
+                                @else
                                     {{ $emission->tanggal_aktivitas->format('d/m/Y') }}
-                                </td>
+                                @endif
+                            </td>
 
                                 <td class="p-4">
                                     {{ $emission->land?->nama_lahan ?? '-' }}
@@ -175,12 +179,25 @@
                                                 {{ number_format($emission->jumlah_penggunaan, 4) }} ton-km
                                             </p>
                                         </div>
-                                    @else
-                                        <span class="text-gray-500">
-                                            {{ number_format($emission->jumlah_penggunaan, 2) }}
-                                        </span>
-                                    @endif
-                                </td>
+                                        @else
+                                            @php
+                                                $labels = collect($kategoris[$emission->kategori_aktivitas]['extra'] ?? [])->pluck('label', 'name');
+                                            @endphp
+
+                                            <div class="space-y-1">
+                                                <p class="text-gray-500">
+                                                    {{ number_format($emission->jumlah_penggunaan, 2) }}
+                                                </p>
+
+                                                @foreach (($emission->detail_tambahan ?? []) as $key => $value)
+                                                    <p class="text-xs">
+                                                        <span class="text-gray-400">{{ $labels[$key] ?? $key }}:</span>
+                                                        {{ $value }}
+                                                    </p>
+                                                @endforeach
+                                            </div>
+                                        @endif
+                                    </td>
 
                                 <td class="p-4 text-right whitespace-nowrap">
                                     <span class="font-semibold {{ $emission->total_emisi_kotor < 0 ? 'text-green-600' : 'text-gray-800' }}">
