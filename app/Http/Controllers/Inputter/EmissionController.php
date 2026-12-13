@@ -370,6 +370,14 @@ class EmissionController extends Controller
      */
     public function destroy(Emission $emission)
     {
+        if (\App\Models\Report::isLocked($emission->land_id, $emission->tanggal_aktivitas)) {
+            return redirect()
+                ->route('inputter.emissions.index')
+                ->withErrors([
+                    'hapus' => 'Entri sudah masuk laporan yang sedang atau telah diaudit dan tidak dapat dihapus.',
+                ]);
+        }
+
         if ($emission->bukti_dokumen) {
             Storage::disk('public')->delete($emission->bukti_dokumen);
         }
