@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Emission;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Models\Report;
 
 class CalculationController extends Controller
 {
@@ -95,6 +96,7 @@ class CalculationController extends Controller
         $filters = $this->validateFilters($request);
 
         $updated = 0;
+        $skipped = 0;
 
         $query = Emission::query()
             ->whereIn('kategori_aktivitas', self::CATEGORIES)
@@ -108,11 +110,13 @@ class CalculationController extends Controller
                 fn ($q, $date) => $q->whereDate('tanggal_aktivitas', '<=', $date)
             );
 
-        // TODO Sprint 2: kecualikan entri yang sudah termasuk laporan
-        // yang disetujui agar tidak ikut dihitung ulang.
-
-        $query->chunkById(200, function ($emissions) use (&$updated) {
+        $query->chunkById(200, function ($emissions) use (&$updated, &$skipped) {
             foreach ($emissions as $emission) {
+                if (Report::isLocked($emission->land_id, $emission->tanggal_aktivitas)) {
+                    $skipped++;
+                    continue;
+                }
+
                 if (! $emission->factor) {
                     continue;
                 }
@@ -135,6 +139,9 @@ class CalculationController extends Controller
 
         return redirect()
             ->route('esg.calculations.index', $filters)
-            ->with('status', "{$updated} entri diperbarui.");
+            ->with(
+                'status',
+                "{$updated} entri diperbarui. {$skipped} entri dilewati karena laporan sedang/telah diaudit."
+            );
     }
 }
