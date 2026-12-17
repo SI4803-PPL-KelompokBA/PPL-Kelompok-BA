@@ -6,11 +6,6 @@ use App\Models\Period;
 use App\Models\Report;
 use Illuminate\Support\Collection;
 
-/**
- * Kontrak (dipakai juga oleh Auditor, PBI 15):
- *   totals(int $landId, Period $period): array{emisi: float, serap: float, net: float}
- *   build(Report $report): array
- */
 class ReportBuilder
 {
     public function totals(int $landId, Period $period): array
@@ -38,7 +33,6 @@ class ReportBuilder
                 ->orderBy('tanggal_aktivitas')->orderBy('id')->get()
             : collect();
 
-        // Ringkasan memakai SNAPSHOT yang tersimpan di laporan.
         $net      = (float) $report->net_emisi;
         $produksi = $report->total_produksi_kg !== null ? (float) $report->total_produksi_kg : null;
         $pcf      = ($produksi !== null && $produksi > 0) ? round($net / $produksi, 6) : null;
@@ -76,7 +70,6 @@ class ReportBuilder
             ->values();
     }
 
-    /** Scope 1-3 selalu tampil; penyerapan jadi baris terpisah. */
     private function perScope(Collection $entries): Collection
     {
         $serapan = $entries->where('kategori_aktivitas', 'penyerapan');

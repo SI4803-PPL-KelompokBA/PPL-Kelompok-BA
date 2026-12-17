@@ -14,7 +14,6 @@ use Illuminate\View\View;
 
 class ReportController extends Controller
 {
-    /** Status yang masih boleh diubah ESG Officer. */
     private const EDITABLE = ['draft', 'revisi'];
 
     private const STATUSES = ['draft', 'menunggu_audit', 'revisi', 'disetujui'];
@@ -31,7 +30,7 @@ class ReportController extends Controller
                 fn ($x) => $x->where('status_audit', $status))
             ->when($q !== '',
                 fn ($x) => $x->whereHas('land', fn ($l) => $l->where('nama_lahan', 'like', "%{$q}%")))
-            ->latest()
+            ->latest()    
             ->paginate(15)
             ->withQueryString();
 
