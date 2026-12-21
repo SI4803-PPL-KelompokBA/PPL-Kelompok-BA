@@ -13,6 +13,11 @@
             'detail',
             $emission?->detail_tambahan ?? []
         );
+
+        $currentLandId = old(
+            'land_id',
+            $selectedLand?->id ?? $emission?->land_id
+        );
     @endphp
 
     <div class="py-8 max-w-4xl mx-auto sm:px-6 lg:px-8">
@@ -54,32 +59,27 @@
                 @method('PUT')
             @endif
 
-            {{-- Pilih Lahan --}}
-            <div>
-                <x-input-label for="land_id" value="Lahan" />
+            <input
+                type="hidden"
+                name="land_id"
+                value="{{ $currentLandId }}"
+            >
 
-                <select
-                    id="land_id"
-                    name="land_id"
-                    required
-                    class="mt-1 block w-full border-gray-300 rounded-lg shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                >
-                    <option value="">Pilih lahan</option>
-
-                    @foreach ($lands as $land)
-                        <option
-                            value="{{ $land->id }}"
-                            @selected(old('land_id', $emission?->land_id) == $land->id)
-                        >
-                            {{ $land->nama_lahan }}
-                        </option>
-                    @endforeach
-                </select>
-
-                <x-input-error
-                    :messages="$errors->get('land_id')"
-                    class="mt-2"
-                />
+            <div class="rounded-xl border border-green-100 bg-green-50 p-4">
+                <p class="text-xs text-green-700 font-medium">
+                    Lahan yang dipilih
+                </p>
+                <div class="flex items-center justify-between gap-3 mt-1">
+                    <div>
+                        <p class="font-semibold text-gray-800">
+                            {{ $selectedLand?->nama_lahan ?? $emission?->land?->nama_lahan ?? '-' }}
+                        </p>
+                        <p class="text-xs text-gray-500 mt-1">
+                            {{ $selectedLand?->lokasi ?? $emission?->land?->lokasi ?? '' }}
+                        </p>
+                    </div>
+                    <span class="text-green-600 text-xl">✓</span>
+                </div>
             </div>
 
             {{-- Pilih Faktor Emisi --}}
@@ -299,15 +299,15 @@
             {{-- Tombol Aksi --}}
             <div class="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-3 border-t border-gray-100">
                 <a
-                    href="{{ route('inputter.emissions.index') }}"
-                    class="inline-flex justify-center items-center px-5 py-2.5 text-sm text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50"
+                    href="{{ route('inputter.emissions.index', ['land_id' => $currentLandId]) }}"
+                    class="inline-flex justify-center items-center px-5 py-2.5 text-sm text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
                 >
                     Batal
                 </a>
 
                 <button
                     type="submit"
-                    class="inline-flex justify-center items-center px-5 py-2.5 text-sm font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700"
+                    class="inline-flex justify-center items-center px-5 py-2.5 text-sm font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition"
                 >
                     {{ $isEdit ? 'Simpan Perubahan' : 'Simpan' }}
                 </button>
