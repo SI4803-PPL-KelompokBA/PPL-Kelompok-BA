@@ -8,6 +8,7 @@ use App\Models\EmissionFactor;
 use App\Models\Land;
 use App\Models\LandCarbonData;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -15,9 +16,6 @@ use Carbon\Carbon;
 
 class EmissionController extends Controller
 {
-    /**
-     * Mengambil konfigurasi berdasarkan kategori aktivitas.
-     */
     private function cfg(string $kategori): array
     {
         $cfg = config("cbam.kategori.$kategori");
@@ -27,9 +25,6 @@ class EmissionController extends Controller
         return $cfg;
     }
 
-    /**
-     * Menentukan aturan validasi berdasarkan kategori.
-     */
     private function validationRules(array $cfg): array
     {
         $bulanan = ($cfg['tanggal_mode'] ?? 'tanggal') === 'bulan';
@@ -156,64 +151,130 @@ class EmissionController extends Controller
         ];
     }
 
-    /**
-     * Menampilkan daftar data emisi.
-     */
     public function index(Request $request)
     {
+        $selectedLand = null;
+
+        if ($request->filled('land_id')) {
+            $selectedLand = Land::findOrFail(
+                $request->integer('land_id')
+            );
+        }
+
+        $lands = Land::query()
+            ->where('status_operasional', 'aktif')
+            ->withCount(['emissions', 'landCarbonData'])
+            ->withSum('emissions', 'total_emisi_kotor')
+            ->orderBy('nama_lahan')
+            ->get();
+
+        $landOptions = Land::query()
+            ->orderBy('nama_lahan')
+            ->get();
+
+        $filterLandId = $request->query('filter_land_id');
+        $kategoriFilter = $request->query('kategori');
+
         $emissions = Emission::with(['land', 'factor'])
             ->when(
-                $request->kategori,
-                fn ($query, $value) =>
-                    $query->where('kategori_aktivitas', $value)
+                $filterLandId,
+                fn ($query) => $query->where(
+                    'land_id',
+                    $filterLandId
+                )
             )
             ->when(
-                $request->land_id,
-                fn ($query, $value) =>
-                    $query->where('land_id', $value)
+                $kategoriFilter && $kategoriFilter !== 'penyerapan',
+                fn ($query) => $query->where(
+                    'kategori_aktivitas',
+                    $kategoriFilter
+                )
             )
-            ->latest('tanggal_aktivitas')
-            ->latest('id')
-            ->paginate(15, ['*'], 'emission_page')
-            ->withQueryString();
+            ->when(
+                $kategoriFilter === 'penyerapan',
+                fn ($query) => $query->whereRaw('1 = 0')
+            )
+            ->get()
+            ->map(fn ($item) => [
+                'type' => 'emisi',
+                'date' => $item->tanggal_aktivitas,
+                'id' => $item->id,
+                'data' => $item,
+            ]);
 
         $carbonData = LandCarbonData::with('land')
             ->when(
-                $request->kategori && $request->kategori !== 'penyerapan',
-                fn ($query) => $query->where('id', 0)
+                $filterLandId,
+                fn ($query) => $query->where(
+                    'land_id',
+                    $filterLandId
+                )
             )
             ->when(
-                $request->land_id,
-                fn ($query, $value) =>
-                    $query->where('land_id', $value)
+                $kategoriFilter && $kategoriFilter !== 'penyerapan',
+                fn ($query) => $query->whereRaw('1 = 0')
             )
-            ->latest('tanggal_aktivitas')
-            ->latest('id')
-            ->paginate(15, ['*'], 'carbon_page')
-            ->withQueryString();
+            ->get()
+            ->map(fn ($item) => [
+                'type' => 'penyerapan',
+                'date' => $item->tanggal_aktivitas,
+                'id' => $item->id,
+                'data' => $item,
+            ]);
+
+        $activities = $emissions
+            ->concat($carbonData)
+            ->sortByDesc(fn ($item) => $item['date'])
+            ->values();
+
+        $perPage = 15;
+        $currentPage = LengthAwarePaginator::resolveCurrentPage();
+
+        $riwayat = new LengthAwarePaginator(
+            $activities->forPage($currentPage, $perPage)->values(),
+            $activities->count(),
+            $perPage,
+            $currentPage,
+            [
+                'path' => $request->url(),
+                'query' => $request->query(),
+                'pageName' => 'page',
+            ]
+        );
 
         return view('inputter.emissions.index', [
+            'lands' => $lands,
+            'landOptions' => $landOptions,
+            'selectedLand' => $selectedLand,
+            'riwayat' => $riwayat,
             'emissions' => $emissions,
             'carbonData' => $carbonData,
-            'lands' => Land::orderBy('nama_lahan')->get(),
             'kategoris' => config('cbam.kategori'),
         ]);
     }
 
-    /**
-     * Menampilkan form input data emisi.
-     */
-    public function create(string $kategori)
+    public function create(Request $request, string $kategori)
     {
         $cfg = $this->cfg($kategori);
+
+        $landId = $request->query('land_id');
+
+        if (!$landId) {
+            return redirect()
+                ->route('inputter.emissions.index')
+                ->withErrors([
+                    'land_id' => 'Pilih lahan terlebih dahulu sebelum menambahkan aktivitas.',
+                ]);
+        }
+
+        $selectedLand = Land::where('status_operasional', 'aktif')
+            ->findOrFail($landId);
 
         return view('inputter.emissions.create', [
             'kategori' => $kategori,
             'cfg' => $cfg,
-            'lands' => Land::where(
-                'status_operasional',
-                'aktif'
-            )->orderBy('nama_lahan')->get(),
+            'lands' => collect([$selectedLand]),
+            'selectedLand' => $selectedLand,
             'factors' => EmissionFactor::where(
                 'kategori',
                 $cfg['faktor_kategori']
@@ -223,9 +284,6 @@ class EmissionController extends Controller
         ]);
     }
 
-    /**
-     * Menyimpan data emisi baru.
-     */
     public function store(Request $request, string $kategori)
     {
         $cfg = $this->cfg($kategori);
@@ -241,6 +299,19 @@ class EmissionController extends Controller
                     'Fasilitas pemrosesan tujuan wajib diisi.',
             ]
         );
+
+        $landIdFromUrl = $request->query('land_id');
+
+        if (
+            $landIdFromUrl &&
+            (int) $landIdFromUrl !== (int) $data['land_id']
+        ) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'land_id' => 'Lahan yang dikirim tidak sesuai dengan lahan yang dipilih.',
+                ]);
+        }
 
         $attributes = $this->emissionAttributes(
             $data,
@@ -259,13 +330,12 @@ class EmissionController extends Controller
         app(\App\Services\ThresholdChecker::class)->check($emission);
 
         return redirect()
-            ->route('inputter.emissions.index')
+            ->route('inputter.emissions.index', [
+                'land_id' => $emission->land_id,
+            ])
             ->with('status', "Data {$cfg['label']} berhasil disimpan.");
     }
 
-    /**
-     * Upload atau mengganti bukti dokumen pada data emisi.
-     */
     public function updateBukti(Request $request, Emission $emission)
     {
         $errorBag = 'bukti_' . $emission->id;
@@ -291,7 +361,7 @@ class EmissionController extends Controller
         $pathBaru = $request->file('bukti_dokumen')
             ->store('bukti', 'public');
 
-        if (! $pathBaru) {
+        if (!$pathBaru) {
             return back()->withErrors([
                 'bukti_dokumen' =>
                     'Gagal menyimpan dokumen bukti.',
@@ -310,7 +380,7 @@ class EmissionController extends Controller
             throw $exception;
         }
 
-        if (! $berhasil) {
+        if (!$berhasil) {
             Storage::disk('public')->delete($pathBaru);
 
             return back()->withErrors([
@@ -330,9 +400,6 @@ class EmissionController extends Controller
         return back()->with('status', $pesan);
     }
 
-    /**
-     * Menampilkan form untuk mengedit data emisi.
-     */
     public function edit(Emission $emission)
     {
         $kategori = $emission->kategori_aktivitas;
@@ -341,10 +408,10 @@ class EmissionController extends Controller
         return view('inputter.emissions.create', [
             'kategori' => $kategori,
             'cfg' => $cfg,
-            'lands' => Land::where(
-                'status_operasional',
-                'aktif'
-            )->orderBy('nama_lahan')->get(),
+            'lands' => Land::where('status_operasional', 'aktif')
+                ->orderBy('nama_lahan')
+                ->get(),
+            'selectedLand' => $emission->land,
             'factors' => EmissionFactor::where(
                 'kategori',
                 $cfg['faktor_kategori']
@@ -354,9 +421,6 @@ class EmissionController extends Controller
         ]);
     }
 
-    /**
-     * Memperbarui data emisi.
-     */
     public function update(Request $request, Emission $emission)
     {
         $kategori = $emission->kategori_aktivitas;
@@ -390,26 +454,29 @@ class EmissionController extends Controller
 
         $emission->update($attributes);
 
-        if (
-            $request->hasFile('bukti_dokumen') &&
-            $oldDocument
-        ) {
+        if ($request->hasFile('bukti_dokumen') && $oldDocument) {
             Storage::disk('public')->delete($oldDocument);
         }
 
         return redirect()
-            ->route('inputter.emissions.index')
+            ->route('inputter.emissions.index', [
+                'land_id' => $emission->land_id,
+            ])
             ->with('status', "Data {$cfg['label']} berhasil diperbarui.");
     }
 
-    /**
-     * Menghapus data emisi.
-     */
     public function destroy(Emission $emission)
     {
-        if (\App\Models\Report::isLocked($emission->land_id, $emission->tanggal_aktivitas)) {
+        $landId = $emission->land_id;
+
+        if (\App\Models\Report::isLocked(
+            $emission->land_id,
+            $emission->tanggal_aktivitas
+        )) {
             return redirect()
-                ->route('inputter.emissions.index')
+                ->route('inputter.emissions.index', [
+                    'land_id' => $landId,
+                ])
                 ->withErrors([
                     'hapus' => 'Entri sudah masuk laporan yang sedang atau telah diaudit dan tidak dapat dihapus.',
                 ]);
@@ -422,7 +489,9 @@ class EmissionController extends Controller
         $emission->delete();
 
         return redirect()
-            ->route('inputter.emissions.index')
+            ->route('inputter.emissions.index', [
+                'land_id' => $landId,
+            ])
             ->with('status', 'Data emisi berhasil dihapus.');
     }
 }
