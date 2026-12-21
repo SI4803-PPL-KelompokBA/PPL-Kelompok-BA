@@ -1,4 +1,3 @@
-
 <x-app-layout>
     <x-slot name="header">
         <div class="flex flex-col gap-1">
@@ -18,6 +17,9 @@
             'land_id',
             $selectedLand?->id ?? $emission?->land_id
         );
+
+        $bulanDefault = (int) old('bulan', $emission?->tanggal_aktivitas?->month ?? now()->month);
+        $tahunDefault = (int) old('tahun', $emission?->tanggal_aktivitas?->year ?? now()->year);
     @endphp
 
     <div class="py-8 max-w-4xl mx-auto sm:px-6 lg:px-8">
@@ -117,30 +119,67 @@
                 />
             </div>
 
-            {{-- Tanggal Aktivitas --}}
-            <div>
-                <x-input-label
-                    for="tanggal_aktivitas"
-                    value="Tanggal Aktivitas"
-                />
+            {{-- Tanggal Aktivitas / Periode Bulanan --}}
+            @if (($cfg['tanggal_mode'] ?? 'tanggal') === 'bulan')
+                <div>
+                    <x-input-label :value="$cfg['tanggal_label'] ?? 'Periode'" />
 
-                <x-text-input
-                    id="tanggal_aktivitas"
-                    name="tanggal_aktivitas"
-                    type="date"
-                    class="mt-1 block w-full"
-                    :value="old(
-                        'tanggal_aktivitas',
-                        $emission?->tanggal_aktivitas?->format('Y-m-d') ?? now()->toDateString()
-                    )"
-                    required
-                />
+                    <div class="mt-1 grid grid-cols-2 gap-3">
+                        <select
+                            name="bulan"
+                            required
+                            class="block w-full border-gray-300 rounded-lg shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                        >
+                            <option value="">Pilih bulan</option>
 
-                <x-input-error
-                    :messages="$errors->get('tanggal_aktivitas')"
-                    class="mt-2"
-                />
-            </div>
+                            @foreach (['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'] as $i => $nama)
+                                <option value="{{ $i + 1 }}" @selected($bulanDefault === $i + 1)>
+                                    {{ $nama }}
+                                </option>
+                            @endforeach
+                        </select>
+
+                        <select
+                            name="tahun"
+                            required
+                            class="block w-full border-gray-300 rounded-lg shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                        >
+                            @foreach (range(now()->year, min(now()->year - 5, $tahunDefault)) as $th)
+                                <option value="{{ $th }}" @selected($tahunDefault === $th)>
+                                    {{ $th }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <x-input-error :messages="$errors->get('bulan')" class="mt-2" />
+                    <x-input-error :messages="$errors->get('tahun')" class="mt-2" />
+                </div>
+            @else
+                <div>
+                    <x-input-label
+                        for="tanggal_aktivitas"
+                        value="Tanggal Aktivitas"
+                    />
+
+                    <x-text-input
+                        id="tanggal_aktivitas"
+                        name="tanggal_aktivitas"
+                        type="date"
+                        class="mt-1 block w-full"
+                        :value="old(
+                            'tanggal_aktivitas',
+                            $emission?->tanggal_aktivitas?->format('Y-m-d') ?? now()->toDateString()
+                        )"
+                        required
+                    />
+
+                    <x-input-error
+                        :messages="$errors->get('tanggal_aktivitas')"
+                        class="mt-2"
+                    />
+                </div>
+            @endif
 
             {{-- Jumlah Penggunaan --}}
             @unless (isset($cfg['jumlah_dari']))

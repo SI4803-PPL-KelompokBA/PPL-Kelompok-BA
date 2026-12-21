@@ -1,4 +1,3 @@
-
 <x-app-layout>
     <x-slot name="header">
         <div class="flex flex-col gap-1">
@@ -179,7 +178,7 @@
                     <table class="min-w-full text-sm">
                         <thead class="bg-gray-50 text-gray-600">
                             <tr>
-                                <th class="p-4 text-left">Tanggal</th>
+                                <th class="p-4 text-left">Tanggal / Periode</th>
                                 <th class="p-4 text-left">Lahan</th>
                                 <th class="p-4 text-left">Kategori</th>
                                 <th class="p-4 text-left">Informasi Aktivitas</th>
@@ -196,7 +195,14 @@
 
                                 <tr class="hover:bg-gray-50 align-top">
                                     <td class="p-4 whitespace-nowrap">
-                                        {{ \Carbon\Carbon::parse($item['date'])->format('d/m/Y') }}
+                                        @if (
+                                            $item['type'] === 'emisi' &&
+                                            ($kategoris[$data->kategori_aktivitas]['tanggal_mode'] ?? 'tanggal') === 'bulan'
+                                        )
+                                            {{ \Carbon\Carbon::parse($item['date'])->locale('id')->translatedFormat('F Y') }}
+                                        @else
+                                            {{ \Carbon\Carbon::parse($item['date'])->format('d/m/Y') }}
+                                        @endif
                                     </td>
 
                                     <td class="p-4">
@@ -244,10 +250,21 @@
                                                         {{ number_format((float) $data->jumlah_penggunaan, 4) }} ton-km
                                                     </p>
                                                 @else
+                                                    @php
+                                                        $labels = collect($kategoris[$data->kategori_aktivitas]['extra'] ?? [])->pluck('label', 'name');
+                                                    @endphp
+
                                                     <p>
                                                         <span class="text-gray-500">Jumlah penggunaan:</span>
                                                         {{ number_format((float) $data->jumlah_penggunaan, 2) }}
                                                     </p>
+
+                                                    @foreach (($data->detail_tambahan ?? []) as $key => $value)
+                                                        <p class="text-xs">
+                                                            <span class="text-gray-400">{{ $labels[$key] ?? $key }}:</span>
+                                                            {{ $value }}
+                                                        </p>
+                                                    @endforeach
                                                 @endif
                                             </div>
                                         @else
